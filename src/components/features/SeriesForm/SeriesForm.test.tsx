@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SeriesForm } from './SeriesForm';
 import type { SeriesFormValues } from '@/utils/seriesSchema';
@@ -86,7 +86,7 @@ describe('SeriesForm', () => {
     expect(screen.getByLabelText(/sinopsis/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/año/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^temporadas$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^géneros$/i)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: /catálogo/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /guardar/i })).toBeInTheDocument();
   });
 
@@ -127,25 +127,37 @@ describe('SeriesForm', () => {
     const input = screen.getByLabelText(/añadir nuevo género/i);
     await user.type(input, 'Western');
     await user.click(screen.getByRole('button', { name: /añadir género/i }));
-    // El género nuevo aparece como opción seleccionable
-    expect(screen.getByRole('option', { name: 'Western' })).toBeInTheDocument();
-    expect((screen.getByRole('option', { name: 'Western' }) as HTMLOptionElement).selected).toBe(true);
+    // El género nuevo entra en el catálogo ya asignado a la serie.
+    const catalog = screen.getByRole('list', { name: /catálogo/i });
+    expect(within(catalog).getByRole('button', { name: 'Western' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('muestra los géneros seleccionados como chips encima del desplegable', () => {
+  it('muestra los géneros asignados en «En esta serie» y marcados en el catálogo', () => {
     renderForm({ initialValues: validValues });
-    expect(screen.getByText(/géneros seleccionados/i)).toBeInTheDocument();
-    // "Drama" y "Thriller" aparecen tanto en la opción del select como en el chip.
-    expect(screen.getAllByText('Drama').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Thriller').length).toBeGreaterThanOrEqual(2);
+    const selected = screen.getByRole('list', { name: /en esta serie/i });
+    expect(within(selected).getByText('Drama')).toBeInTheDocument();
+    expect(within(selected).getByText('Thriller')).toBeInTheDocument();
+    const catalog = screen.getByRole('list', { name: /catálogo/i });
+    expect(within(catalog).getByRole('button', { name: 'Drama' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(catalog).getByRole('button', { name: 'Comedia' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('no muestra botón de eliminar en los chips de género para un usuario no admin', () => {
+  it('la × de un género asignado lo quita de la serie sin pedir confirmación', async () => {
+    const user = userEvent.setup();
     renderForm({ initialValues: validValues });
-    expect(screen.queryByRole('button', { name: /quitar Drama/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Quitar «Drama» de esta serie' }));
+    expect(within(screen.getByRole('list', { name: /en esta serie/i })).queryByText('Drama')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Sigue en el catálogo.
+    expect(within(screen.getByRole('list', { name: /catálogo/i })).getByRole('button', { name: 'Drama' })).toBeInTheDocument();
   });
 
-  it('permite a un admin eliminar un género del catálogo, actualizando dropdown y selección', async () => {
+  it('no muestra la papelera del catálogo sin sesión', () => {
+    renderForm({ initialValues: validValues });
+    expect(screen.queryByRole('button', { name: /de la base de datos/i })).not.toBeInTheDocument();
+  });
+
+  it('permite a un admin borrar un género de la base de datos, quitándolo del catálogo y de la serie', async () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'admin-1', email: 'a@local', password: 'h', role: 'admin', createdAt: '' },
       loading: false,
@@ -155,16 +167,15 @@ describe('SeriesForm', () => {
     const user = userEvent.setup();
     renderForm({ initialValues: validValues });
 
-    await user.click(screen.getByRole('button', { name: /quitar Drama/i }));
-    expect(screen.getByText(/eliminar el género "Drama" del catálogo/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Borrar «Drama» de la base de datos' }));
+    expect(screen.getByText(/¿borrar «Drama» de la base de datos\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/todas las series que lo tengan asignado/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /confirmar/i }));
+    await user.click(screen.getByRole('button', { name: /borrar género/i }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('option', { name: 'Drama' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Drama')).not.toBeInTheDocument();
     });
-    // Ya no está ni en el catálogo (dropdown) ni en la lista de seleccionados.
-    expect(screen.queryByText('Drama')).not.toBeInTheDocument();
   });
 
   it('quita un chip del reparto', async () => {
@@ -200,8 +211,8 @@ describe('SeriesForm', () => {
     await user.click(stars[4]);
 
     // géneros: seleccionar Drama
-    const genreSelect = screen.getByLabelText(/^géneros$/i);
-    await user.selectOptions(genreSelect, ['Drama']);
+    const catalog = screen.getByRole('list', { name: /catálogo/i });
+    await user.click(within(catalog).getByRole('button', { name: 'Drama' }));
 
     await user.click(screen.getByRole('button', { name: /guardar/i }));
 
@@ -273,17 +284,17 @@ describe('SeriesForm', () => {
     });
   });
 
-  it('la ayuda de géneros avisa de que la × borra del catálogo', async () => {
+  it('la ayuda de géneros avisa de que la papelera borra de la base de datos', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: /ayuda sobre géneros/i }));
-    expect(screen.getByText(/borra del catálogo entero/i)).toBeInTheDocument();
+    expect(screen.getByText(/desaparece también de todas las demás series/i)).toBeInTheDocument();
   });
 
   it('cierra la ayuda con Escape', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: /ayuda sobre géneros/i }));
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByText(/borra del catálogo entero/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/desaparece también de todas las demás series/i)).not.toBeInTheDocument();
   });
 
   it('la ayuda de temporadas explica que es texto libre', async () => {
@@ -295,7 +306,7 @@ describe('SeriesForm', () => {
   it('asocia cada ayuda a su control con aria-describedby', () => {
     renderForm();
     expect(screen.getByLabelText(/^temporadas$/i)).toHaveAttribute('aria-describedby', 'seasons-help');
-    expect(screen.getByLabelText(/^géneros$/i)).toHaveAttribute('aria-describedby', 'genres-help');
+    expect(screen.getByRole('list', { name: /catálogo/i })).toHaveAttribute('aria-describedby', 'genres-help');
     expect(screen.getByLabelText(/añadir miembro del reparto/i)).toHaveAttribute('aria-describedby', 'cast-help');
     expect(screen.getByRole('button', { name: /pega aquí una imagen/i }))
       .toHaveAttribute('aria-describedby', 'cover-help');

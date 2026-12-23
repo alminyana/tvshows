@@ -6,9 +6,9 @@ import { seriesSchema } from '@/utils/seriesSchema';
 import type { SeriesFormValues } from '@/utils/seriesSchema';
 import { useGenres, useAuth } from '@/hooks';
 import { imageService } from '@/services';
-import { Button, FormField, Input, Textarea, Select, Rating, Tag, FileInput, ConfirmDialog, HelpPopover } from '@/components/ui';
+import { Button, FormField, Input, Textarea, Rating, Tag, FileInput, ConfirmDialog, HelpPopover } from '@/components/ui';
+import { GenrePicker } from '../GenrePicker/GenrePicker';
 import { MESSAGES } from '@/constants';
-import { categoricalColor } from '@/utils';
 import { CoverIcon, BasicsIcon, GenresIcon, CastIcon, VerdictIcon } from './icons';
 import styles from './SeriesForm.module.scss';
 
@@ -54,7 +54,6 @@ export function SeriesForm({ initialValues, existingImageId, onSubmit, isSubmitt
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [castInput, setCastInput] = useState('');
-  const [genreInput, setGenreInput] = useState('');
   const [genreToDelete, setGenreToDelete] = useState<string | null>(null);
   const [isDeletingGenre, setIsDeletingGenre] = useState(false);
   const filePreviewUrlRef = useRef<string | null>(null);
@@ -62,8 +61,6 @@ export function SeriesForm({ initialValues, existingImageId, onSubmit, isSubmitt
   const { user } = useAuth();
   const isLoggedIn = user !== null;
   const isEdit = initialValues !== undefined;
-
-  const genreOptions = genreCatalog.map((g) => ({ value: g, label: g }));
 
   async function handleConfirmDeleteGenre() {
     if (!genreToDelete) return;
@@ -237,7 +234,6 @@ export function SeriesForm({ initialValues, existingImageId, onSubmit, isSubmitt
 
         <FormField
           label={MESSAGES.series.genres}
-          htmlFor="genres"
           error={errors.genres?.message}
           help={(
             <HelpPopover label={MESSAGES.series.genres} id="genres-help">
@@ -250,68 +246,16 @@ export function SeriesForm({ initialValues, existingImageId, onSubmit, isSubmitt
           <Controller
             name="genres"
             control={control}
-            render={({ field }) => {
-              const selected = (field.value ?? []) as string[];
-              const addGenre = async () => {
-                const canonical = await addGenreToCatalog(genreInput);
-                if (!canonical) return;
-                if (!selected.some((g) => g.toLowerCase() === canonical.toLowerCase())) {
-                  field.onChange([...selected, canonical]);
-                }
-                setGenreInput('');
-              };
-              return (
-                <div className={styles.chips}>
-                  {selected.length > 0 && (
-                    <div className={styles.selectedGenres}>
-                      <span className={styles.chipRowLabel}>{MESSAGES.series.selectedGenres}</span>
-                      <div className={styles.chipRow}>
-                        {selected.map((g, i) => (
-                          <Tag
-                            key={g}
-                            label={g}
-                            color={categoricalColor(i)}
-                            onRemove={isLoggedIn ? () => setGenreToDelete(g) : undefined}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <Select
-                    id="genres"
-                    multiple
-                    options={genreOptions}
-                    value={selected}
-                    onChange={(vals) => field.onChange(vals)}
-                    hasError={!!errors.genres}
-                    aria-describedby="genres-help"
-                  />
-                  <div className={styles.chipInput}>
-                    <Input
-                      value={genreInput}
-                      onChange={(e) => setGenreInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          addGenre();
-                        }
-                      }}
-                      placeholder={MESSAGES.series.genreNewPlaceholder}
-                      aria-label={MESSAGES.series.genreNewLabel}
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      aria-label={MESSAGES.series.genreAddLabel}
-                      onClick={addGenre}
-                    >
-                      {MESSAGES.actions.add}
-                    </Button>
-                  </div>
-                </div>
-              );
-            }}
+            render={({ field }) => (
+              <GenrePicker
+                value={field.value ?? []}
+                onChange={field.onChange}
+                catalog={genreCatalog}
+                onCreate={addGenreToCatalog}
+                onRequestDelete={isLoggedIn ? setGenreToDelete : undefined}
+                describedBy="genres-help"
+              />
+            )}
           />
         </FormField>
       </fieldset>
@@ -413,6 +357,7 @@ export function SeriesForm({ initialValues, existingImageId, onSubmit, isSubmitt
         isOpen={!!genreToDelete}
         title={genreToDelete ? MESSAGES.series.genreDeleteConfirm(genreToDelete) : ''}
         message={MESSAGES.series.genreDeleteConfirmDetail}
+        confirmLabel={MESSAGES.series.genreDeleteConfirmLabel}
         onConfirm={handleConfirmDeleteGenre}
         onClose={() => setGenreToDelete(null)}
         isLoading={isDeletingGenre}
