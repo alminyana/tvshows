@@ -1,0 +1,215 @@
+@use '@/styles/mixins' as *;
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.catalogZone {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.zoneHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.zoneTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.count {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-text-muted);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Text stays on --color-text: the categorical hue only tints the background,
+// the border and the dot, so the pair does not depend on --cat-N reaching AA.
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--genre-c) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--genre-c) 14%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+
+  @include tablet {
+    min-height: 36px;
+  }
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--genre-c);
+}
+
+.chipRemove,
+.delete {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--focus-ring);
+  }
+}
+
+.chipRemove {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+
+  &:hover {
+    background: color-mix(in srgb, var(--genre-c) 22%, transparent);
+    color: var(--color-text);
+  }
+
+  @include tablet {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-elevated);
+  transition: background 0.1s, border-color 0.1s;
+
+  &[data-selected='true'] {
+    border-color: color-mix(in srgb, var(--genre-c) 55%, transparent);
+    background: color-mix(in srgb, var(--genre-c) 14%, var(--color-surface-elevated));
+  }
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--focus-ring);
+  }
+
+  @include tablet {
+    min-height: 36px;
+  }
+}
+
+.plus {
+  color: var(--color-text-muted);
+}
+
+.check {
+  color: var(--genre-c);
+}
+
+.delete {
+  width: 44px;
+  border-left: 1px solid var(--color-border);
+
+  &:hover {
+    background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+
+  @include tablet {
+    width: 34px;
+  }
+}
+
+.create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+
+  // Mobile: the field takes the row and the button drops below with a full touch target.
+  > :first-child {
+    flex: 1 0 100%;
+  }
+
+  button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  @include tablet {
+    flex-wrap: nowrap;
+
+    > :first-child {
+      flex: 1;
+    }
+
+    button {
+      flex: 0 0 auto;
+      min-height: 36px;
+    }
+  }
+}
